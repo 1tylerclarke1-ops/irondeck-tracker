@@ -120,6 +120,9 @@ export default function RunTracker() {
   );
   const inProgress = runs.find((r) => r.result === "in_progress");
   const latest = sortedRuns[0];
+  // Season 2 rules: every day is exactly 7 games; the 4th loss rots the card
+  // mid-day and play continues; survive with 4+ wins. Season 1 is unchanged.
+  const isS2 = num(season?.season_number) >= 2;
 
   // DAY counts rounds played in this climb (see src/lib/roundDay.js)
   const day = roundDay({
@@ -232,23 +235,55 @@ export default function RunTracker() {
     }
   };
 
+  // Season 2: the day ends after game 7. A day with 4+ losses already rotted
+  // its card at the 4th loss, so it ends as "died"; otherwise it's survived.
+  const rotDecayId = () =>
+    decays.find((d) => d.attempt_number === inProgress?.attempt_number)?.id || null;
+  const endS2Day = async ({ wins, losses, runWinsAfter, decayId }) => {
+    const rotted = losses >= 4;
+    await createDayLog({
+      season,
+      run: inProgress,
+      climb,
+      day,
+      roundWins: wins,
+      roundLosses: losses,
+      result: rotted ? "died" : "survived",
+      runWinsAfter,
+      decayIds: decayId ? [decayId] : [],
+    });
+    await reloadDayLogs(season.id);
+    if (!rotted) {
+      await serveBlockDay(season);
+      await loadSeason();
+    }
+  };
+
   const recordWin = async () => {
     setBusy(true);
     try {
       const prev = snapshot(inProgress);
       const newRoundWins = num(inProgress.round_wins) + 1;
       const newRunWins = num(inProgress.total_wins) + 1;
+      const losses = num(inProgress.round_losses);
       const update = {
         round_wins: newRoundWins,
         total_wins: newRunWins,
       };
-      if (newRoundWins >= 7) {
+      const s2End = isS2 && newRoundWins + losses >= 7;
+      if (isS2 ? s2End && losses < 4 : newRoundWins >= 7) {
         update.round_status = "survived";
+      }
+      if (s2End && losses >= 4) {
+        update.round_status = "died";
+        update.result = "died";
       }
       await base44.entities.Run.update(inProgress.id, update);
       setHistory((h) => [...h, prev]);
       await loadRuns(season.id);
-      if (newRoundWins >= 7) {
+      if (s2End) {
+        await endS2Day({ wins: newRoundWins, losses, runWinsAfter: newRunWins, decayId: rotDecayId() });
+      } else if (!isS2 && newRoundWins >= 7) {
         await createDayLog({
           season,
           run: inProgress,
@@ -274,21 +309,29 @@ export default function RunTracker() {
     try {
       const prev = snapshot(inProgress);
       const newRoundLosses = num(inProgress.round_losses) + 1;
+      const wins = num(inProgress.round_wins);
       const update = { round_losses: newRoundLosses };
-      const died = newRoundLosses >= 2;
-      if (died) {
+      const died = !isS2 && newRoundLosses >= 2; // Season 1: 2 losses ends the run
+      const rotNow = isS2 && newRoundLosses === 4; // Season 2: the 4th loss rots, play continues
+      const s2End = isS2 && wins + newRoundLosses >= 7;
+      if (died || (s2End && newRoundLosses >= 4)) {
         update.round_status = "died";
         update.result = "died";
+      } else if (s2End) {
+        update.round_status = "survived";
       }
       await base44.entities.Run.update(inProgress.id, update);
       setHistory((h) => [...h, prev]);
       await loadRuns(season.id);
-      if (died) {
+      let decayId = null;
+      if (died || rotNow) {
         setDecayError(null);
         setDecayApplying(true);
-        let decayId = null;
         try {
-          const decayResult = await performDecay({ season, cards, run: inProgress, condemned: season.condemned_card, day });
+          const decayResult = await performDecay({
+            season, cards, run: inProgress, condemned: season.condemned_card, day,
+            step: isS2 ? "rot" : "death",
+          });
           decayId = decayResult?.decayId || null;
           await clearCondemned(season);
           loadSeason();
@@ -302,6 +345,11 @@ export default function RunTracker() {
         } finally {
           setDecayApplying(false);
         }
+      }
+      if (s2End) {
+        await endS2Day({ wins, losses: newRoundLosses, runWinsAfter: num(inProgress.total_wins), decayId: decayId || rotDecayId() });
+      }
+      if (died) {
         await createDayLog({
           season,
           run: inProgress,
@@ -406,7 +454,7 @@ export default function RunTracker() {
 
   const showMythic = Boolean(climb && climb.status === "active");
   const survived = inProgress?.round_status === "survived";
-  const deathUnverified = deathEvent?.step === "death";
+  const deathUnverified = deathEvent?.step === "death" || deathEvent?.step === "rot";
   const canStart = allPass && !decayDue && !deathUnverified && logsOk;
   const canUndo = history.length > 0;
 
