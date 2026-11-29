@@ -43,7 +43,8 @@ export default function VerifyDeck({ deathEvent, cards, onVerified }) {
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  if (!deathEvent || deathEvent.step !== "death") return null;
+  // "rot" = Season 2's mid-day rot: swap the card in Arena before the next game
+  if (!deathEvent || (deathEvent.step !== "death" && deathEvent.step !== "rot")) return null;
 
   const handleVerify = async () => {
     setBusy(true);
