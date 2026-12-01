@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { loadDayLogs } from "@/lib/roundDay";
+import { gameOrder, loadRoundMatches } from "@/lib/gameOrder";
 import { blockState } from "@/lib/condemned";
 import { ukDate } from "@/lib/ukDay";
 import { goldText, steelText, purpleText } from "@/lib/overlayText";
@@ -70,12 +71,13 @@ async function loadDay() {
   // not an earlier finished round from today's day log.
   const wins = n(run?.round_wins);
   const losses = n(run?.round_losses);
+  const games = n(season.season_number) >= 2 ? gameOrder(run, await loadRoundMatches(run)) : "";
   return {
     season, cards, block, ev, todayLog, wins, losses, rotted,
     roundKey: `${run?.id || ""}|${run?.round_started_at || ""}`, // changes when a new round starts
     pardonedToday, pardonedName: season.last_pardoned,
     runWins: n(run?.total_wins),
-    results: String(run?.round_results || ""), // Season 2: today's games in order (WLW...)
+    results: games, // Season 2: today's games in order (WLW...)
       runStatus: run?.round_status || "", runUpdated: run?.updated_date || "", runId: run?.id || "",
       day: n(todayLog?.day) || n(logs.length) + 1,
       total: (n(todayLog?.day) || n(logs.length) + 1) + n(logs.priorDays), // challenge day
@@ -129,7 +131,7 @@ export default function OverlayShortFrame() {
       // picked fresh when a new round starts.
       setLocked((h) => (h && h.key === day.roundKey ? h : { ...hookFor(day), key: day.roundKey }));
     };
-    const stop = liveReload(["Run", "DayLog", "Season", "DecayEvent", "ArenaRank"], load);
+    const stop = liveReload(["Run", "DayLog", "Season", "DecayEvent", "ArenaRank", "ArenaMatch"], load);
     return () => { active = false; stop(); };
   }, []);
 
