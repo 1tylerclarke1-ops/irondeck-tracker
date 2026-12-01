@@ -323,9 +323,10 @@ export default function OverlayShortFrame() {
               <div style={{ display: "flex", gap: 2, marginTop: 8, alignItems: "center" }}>
                 {[1, 2, 3, 4, 5, 6, 7].map((slot) => (
                   games[slot - 1] === "L" ? (
-                    <div key={"g" + slot} style={{ width: 62, height: 62, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                      <img src={LOSS_1} alt="" style={{ width: 48, height: 48, maxWidth: "none", display: "block" }} />
-                    </div>
+                    // a lost game: its own game number, in the rot colours (the loss count is in the diamonds)
+                    <img key={"g" + slot} src={FUTURE[slot]} alt=""
+                      style={{ width: 62, height: 62, maxWidth: "none", display: "block",
+                        filter: "sepia(1) saturate(5) hue-rotate(215deg) brightness(.95) drop-shadow(0 0 6px rgba(150,80,255,.8))" }} />
                   ) : (
                     <img key={"g" + slot} src={(games[slot - 1] === "W" ? WON : FUTURE)[slot]} alt=""
                       style={{ width: 62, height: 62, maxWidth: "none", display: "block" }} />
