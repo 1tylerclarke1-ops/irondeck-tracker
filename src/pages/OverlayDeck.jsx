@@ -62,6 +62,7 @@ function sortDeck(cards) {
 // as it was BEFORE the rot, and switch to the new deck once the death
 // screen's result has been shown (it takes about 30 seconds).
 const REVEAL_AFTER_AXE_MS = 24000; // sidebar execution (16.8s) + scavenged card in the middle (6.9s), then the deck returns
+const ROLL_HOLD_MS = 12500; // Season 2: the randomiser (the new card lands at ~7s), then a few seconds on the new card
 const ROT_LEAD_MS = 6500; // the axe lifts 6.5s after the second loss, once the death screen has built (gold, DEATH RUN, rot ring, chevrons)
 const FREE_HOLD_MS = 16000; // the last day survived: the card walks free on the block for this long after the pardon
 const DEMO_PARDON = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("demo") === "pardon";
@@ -188,8 +189,11 @@ export default function OverlayDeck({ outro } = {}) {
   const deathBorn = deathEv ? toMs(deathEv.updated_at) || toMs(deathEv.created_date) : 0;
   // The axe is timed from the second loss (same clock as the death screen), not from when the
   // rot result arrives, which can take a few seconds. If it arrives late, the axe starts 0.5s later.
-  const rotAt = Math.max((diedAt || deathBorn) + ROT_LEAD_MS, deathBorn + 500);
-  const holdUntil = deathEv && deathEv.step === "death" ? rotAt + REVEAL_AFTER_AXE_MS : 0;
+  // Season 2's 4th loss (step "rot"): no death screen, the block just plays the randomiser
+  // straight away, holds on the new card, then the deck comes back with it.
+  const isRoll = Boolean(deathEv && deathEv.step === "rot");
+  const rotAt = isRoll ? deathBorn + 500 : Math.max((diedAt || deathBorn) + ROT_LEAD_MS, deathBorn + 500);
+  const holdUntil = !deathEv ? 0 : deathEv.step === "death" ? rotAt + REVEAL_AFTER_AXE_MS : isRoll ? rotAt + ROLL_HOLD_MS : 0;
   const holding = holdUntil > Date.now();
   useEffect(() => {
     if (!holding) return undefined;
@@ -242,7 +246,7 @@ export default function OverlayDeck({ outro } = {}) {
   // After the execution, keep the executed card on the block while it fades out,
   // so the next condemned card never flashes up before the deck comes back.
   const fadeUntil = holdUntil ? holdUntil + 1000 : 0;
-  const rotFading = Boolean(!holding && deathEv && deathEv.step === "death" && !isOutro && Date.now() < fadeUntil);
+  const rotFading = Boolean(!holding && deathEv && (deathEv.step === "death" || isRoll) && !isOutro && Date.now() < fadeUntil);
   const showRot = rotMode || rotFading;
   const [, setFadeTick] = useState(0);
   useEffect(() => {
@@ -597,7 +601,8 @@ export default function OverlayDeck({ outro } = {}) {
             <div style={{ position: "absolute", inset: 0, opacity: sideMode === "deck" ? 0 : 1, transition: "opacity 0.8s ease" }}>
               <ChoppingBlock
                 key={showRot ? "exec" : freeMode ? "free" : "block"}
-                mode={showRot ? (rotLive || rotFading ? "rot" : "wait") : freeMode ? "free" : "block"}
+                mode={showRot ? (isRoll ? "roll" : rotLive || rotFading ? "rot" : "wait") : freeMode ? "free" : "block"}
+                s2={Number(season?.season_number) >= 2}
                 name={showRot ? deathEv.card_removed : freeMode ? freeName : block.name}
                 image={showRot ? deathEv.card_removed_image : freeMode ? scryNormal(freeRow?.scryfall_id) : scryNormal(condemnedRow?.scryfall_id)}
                 day={freeMode ? freeSentence : block?.day}
