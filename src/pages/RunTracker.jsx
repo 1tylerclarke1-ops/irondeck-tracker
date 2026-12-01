@@ -6,6 +6,8 @@ import RunStats from "@/components/run/RunStats";
 import RoundPanel from "@/components/run/RoundPanel";
 import BestRun from "@/components/run/BestRun";
 import VerifyDeck from "@/components/run/VerifyDeck";
+import RevivePanel from "@/components/run/RevivePanel";
+import { perfectDay } from "@/lib/revive";
 import { useDeckRules } from "@/lib/useDeckRules";
 import { num } from "@/components/run/runHelpers";
 import { performDecay } from "@/lib/performDecay";
@@ -34,6 +36,7 @@ export default function RunTracker() {
   const [decayError, setDecayError] = useState(null);
   const [dayLogs, setDayLogs] = useState([]);
   const [logsOk, setLogsOk] = useState(true);
+  const [perfect, setPerfect] = useState(null); // Season 2: what today's 7–0 did
 
   const loadSeason = useCallback(async () => {
     const active = await base44.entities.Season.filter({ status: "active" });
@@ -258,7 +261,15 @@ export default function RunTracker() {
     await reloadDayLogs(season.id);
     if (!rotted) {
       await serveBlockDay(season);
-      await loadSeason();
+      const fresh = await loadSeason();
+      // A perfect day undoes the last rot, or banks a revive if nothing has rotted yet
+      if (wins === 7 && losses === 0) {
+        try {
+          setPerfect(await perfectDay({ season: fresh || season, cards, decays }));
+        } finally {
+          await Promise.all([loadCards(season.id), loadDecays(season.id), loadSeason()]);
+        }
+      }
     }
   };
 
@@ -484,6 +495,15 @@ export default function RunTracker() {
           mythicBusy={mythicBusy}
         />
         <BestRun runs={runs} />
+        {isS2 && (
+          <RevivePanel
+            season={season}
+            cards={cards}
+            decays={decays}
+            perfect={perfect}
+            onDone={() => Promise.all([loadCards(season.id), loadDecays(season.id), loadSeason()])}
+          />
+        )}
         <VerifyDeck
           deathEvent={deathEvent}
           cards={cards}
