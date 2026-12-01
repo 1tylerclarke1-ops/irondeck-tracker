@@ -145,6 +145,7 @@ export default function RunTracker() {
     total_wins: num(r.total_wins),
     round_wins: num(r.round_wins),
     round_losses: num(r.round_losses),
+    round_results: r.round_results || "",
     round_status: r.round_status,
     result: r.result,
   });
@@ -206,6 +207,7 @@ export default function RunTracker() {
          await base44.entities.Run.update(inProgress.id, {
           round_wins: 0,
           round_losses: 0,
+          round_results: "",
           round_status: "playing",
           round_started_at: new Date().toISOString(),
         });
@@ -223,6 +225,7 @@ export default function RunTracker() {
           total_wins: 0,
           round_wins: 0,
           round_losses: 0,
+          round_results: "",
           round_status: "playing",
           round_started_at: new Date().toISOString(),
           result: "in_progress",
@@ -269,6 +272,7 @@ export default function RunTracker() {
       const update = {
         round_wins: newRoundWins,
         total_wins: newRunWins,
+        round_results: (inProgress.round_results || "") + "W",
       };
       const s2End = isS2 && newRoundWins + losses >= 7;
       if (isS2 ? s2End && losses < 4 : newRoundWins >= 7) {
@@ -310,7 +314,7 @@ export default function RunTracker() {
       const prev = snapshot(inProgress);
       const newRoundLosses = num(inProgress.round_losses) + 1;
       const wins = num(inProgress.round_wins);
-      const update = { round_losses: newRoundLosses };
+      const update = { round_losses: newRoundLosses, round_results: (inProgress.round_results || "") + "L" };
       const died = !isS2 && newRoundLosses >= 2; // Season 1: 2 losses ends the run
       const rotNow = isS2 && newRoundLosses === 4; // Season 2: the 4th loss rots, play continues
       const s2End = isS2 && wins + newRoundLosses >= 7;
