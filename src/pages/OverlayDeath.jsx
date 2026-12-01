@@ -153,8 +153,9 @@ function S2RotScreen({ ev, born }) {
       `}</style>
 
       {/* The loss screen: covers the lost game while the card rots and the sidebar randomises */}
-      <div style={{ ...box, background: `#08040f url(${DF_ROT}) center / cover`, opacity: lossOn ? 1 : 0,
-        transition: `opacity ${S2_FADE_MS}ms ease`, animation: "s2In .5s ease both" }}>
+      {/* (the fade-in runs on an inner layer: an animation's fill would override the fade-out) */}
+      <div style={{ ...box, opacity: lossOn ? 1 : 0, transition: `opacity ${S2_FADE_MS}ms ease` }}>
+      <div style={{ position: "absolute", inset: 0, background: `#08040f url(${DF_ROT}) center / cover`, animation: "s2In .5s ease both" }}>
         <div style={{ position: "absolute", left: 0, right: 0, top: 70, animation: "s2Slam .7s ease-out both" }}>
           <div style={{ ...purpleText(110), letterSpacing: 8, lineHeight: 1 }}>THE FOURTH LOSS</div>
           <div style={{ ...steelText(44), marginTop: 14 }}>THE CONDEMNED CARD ROTS</div>
@@ -168,6 +169,7 @@ function S2RotScreen({ ev, born }) {
         <div style={{ position: "absolute", left: 0, right: 0, bottom: 34, ...goldText(46), animation: "s2In .6s ease .6s both" }}>
           {up(ev.card_removed)}
         </div>
+      </div>
       </div>
 
       {/* The new card, big over the game, 5s longer than the loss screen */}
