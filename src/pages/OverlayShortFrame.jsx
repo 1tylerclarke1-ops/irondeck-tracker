@@ -8,7 +8,7 @@ import { goldText, steelText, purpleText } from "@/lib/overlayText";
 import { liveReload } from "@/lib/liveReload";
 import Sentencing from "@/components/overlay/Sentencing";
 import { SurviveCelebration } from "@/pages/Overlay";
-import { demoDeathEvent, isDemoDeath, demoBorn } from "@/lib/demoDeath";
+import { demoDeathEvent, isDemoDeath, isDemoRot, demoBorn } from "@/lib/demoDeath";
 import ChoppingBlock from "@/components/overlay/ChoppingBlock";
 import CtaPopup from "@/components/overlay/CtaPopup";
 
@@ -156,8 +156,8 @@ export default function OverlayShortFrame() {
   const lastBlock = useRef(""); // the condemned card (the block is cleared the moment it rots)
   if (d?.block?.name) lastBlock.current = d.block.name;
     useEffect(() => {
-    if (!isDemoDeath) return undefined; // the demo "loses" at its start time, like the Layout and Death Screen
-    const t = setTimeout(() => setDeath({ died: demoBorn, name: lastBlock.current }), Math.max(0, demoBorn - Date.now()));
+    if (!isDemoDeath && !isDemoRot) return undefined; // the demo "loses" at its start time, like the Layout and Death Screen
+    const t = setTimeout(() => setDeath({ died: demoBorn, name: lastBlock.current, roll: isDemoRot }), Math.max(0, demoBorn - Date.now()));
     return () => clearTimeout(t);
   }, []);
 
@@ -193,7 +193,7 @@ export default function OverlayShortFrame() {
     return () => clearInterval(t);
   }, [death]);
   const ev = !death || !d ? null
-    : isDemoDeath ? demoDeathEvent(d.season, d.cards)
+    : isDemoDeath || isDemoRot ? demoDeathEvent(d.season, d.cards)
     : d.ev && d.ev.run_id === d.runId ? d.ev : null;
   const evBorn = ev ? toMs(ev.updated_at) || toMs(ev.created_date) : 0;
   const axeAt = ev ? (death.roll ? evBorn + 500 : Math.max(death.died + ROT_LEAD_MS, evBorn + 500)) : 0;
