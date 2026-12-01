@@ -92,14 +92,15 @@ function hookFor(d) {
   if (!b) return { tone: "gold", hooks: [{ hook: "THE DECK AWAITS.", sub: "WHICH CARD IS NEXT?" }, always], label: "", detail: "", show: false };
   const label = `CONDEMNED · DAY ${b.day} OF ${b.sentence}`;
   const lowered = b.pool && b.pool !== "rare";
-  const detail = lowered ? "NO RARES LEFT · THE UNCOMMONS STAND TRIAL" : "LOSE TWICE TODAY AND IT ROTS";
+  const s2 = n(d.season?.season_number) >= 2; // Season 2: the 4th loss of the day rots it
+  const detail = lowered ? "NO RARES LEFT · THE UNCOMMONS STAND TRIAL" : s2 ? "FOUR LOSSES TODAY AND IT ROTS" : "LOSE TWICE TODAY AND IT ROTS";
   const show = b.day >= 2;
   const hooks = [];
   let tone = "rot";
   if (b.capture >= 3) hooks.push({ hook: "THE EXECUTIONER'S VENDETTA.", sub: "ONE DAY · NO MISTAKES" });
   else if (b.capture === 2 && b.day === 1) hooks.push({ hook: "THE EXECUTIONER REMEMBERS.", sub: `CAUGHT AGAIN · ${b.sentence} DAYS TO SURVIVE` });
   if (b.day >= b.sentence) { tone = "gold"; hooks.push({ hook: "ONE DAY FROM FREEDOM.", sub: "SURVIVE TODAY AND IT WALKS FREE" }); }
-  else hooks.push({ hook: "LOSE TWICE AND IT ROTS.", sub: `DAY ${b.day} OF ${b.sentence} ON THE CHOPPING BLOCK` });
+  else hooks.push({ hook: s2 ? "FOUR LOSSES AND IT ROTS." : "LOSE TWICE AND IT ROTS.", sub: `DAY ${b.day} OF ${b.sentence} ON THE CHOPPING BLOCK` });
   if (b.day >= 2) hooks.push({ hook: `${up(b.name)}.`, sub: "STILL ON THE CHOPPING BLOCK" });
   else hooks.push({ hook: "THE SHUFFLE HAS CHOSEN.", sub: `${up(b.name)} IS ON THE BLOCK` });
   hooks.push(always);
@@ -155,8 +156,25 @@ export default function OverlayShortFrame() {
     return () => clearTimeout(t);
   }, []);
 
+  // Season 2: the 4th loss rots the card mid-day (event step "rot"): the randomiser plays in
+  // the window for a few seconds, then it clears so the games carry on.
+  const isS2 = n(d?.season?.season_number) >= 2;
   useEffect(() => {
-    if (!d || isDemoDeath) return;
+    if (!d || isDemoDeath || !isS2) return;
+    const e = d.ev;
+    if (!e || e.step !== "rot" || e.run_id !== d.runId || deathFor.current === e.id) return;
+    deathFor.current = e.id;
+    const born = toMs(e.updated_at) || toMs(e.created_date);
+    if (Date.now() - born < ROLL_HOLD_MS) setDeath({ died: born, name: e.card_removed, roll: true });
+  }, [d, isS2]);
+  useEffect(() => {
+    if (!death?.roll) return undefined;
+    const t = setTimeout(() => setDeath(null), Math.max(0, death.died + 500 + ROLL_HOLD_MS - Date.now()));
+    return () => clearTimeout(t);
+  }, [death]);
+
+  useEffect(() => {
+    if (!d || isDemoDeath || isS2) return;
     if (d.runStatus !== "died") { setDeath(null); return; }
     if (deathFor.current === d.roundKey) return;
     deathFor.current = d.roundKey;
@@ -173,10 +191,10 @@ export default function OverlayShortFrame() {
     : isDemoDeath ? demoDeathEvent(d.season, d.cards)
     : d.ev && d.ev.run_id === d.runId ? d.ev : null;
   const evBorn = ev ? toMs(ev.updated_at) || toMs(ev.created_date) : 0;
-  const axeAt = ev ? Math.max(death.died + ROT_LEAD_MS, evBorn + 500) : 0;
+  const axeAt = ev ? (death.roll ? evBorn + 500 : Math.max(death.died + ROT_LEAD_MS, evBorn + 500)) : 0;
   const tA = axeAt ? clock - axeAt : -1; // ms since the axe lifted (negative: not yet)
-  const struck = tA >= T_IMPACT;
-  const landed = tA >= T_FLY;
+  const struck = death?.roll ? true : tA >= T_IMPACT;
+  const landed = death?.roll ? tA >= ROLL_LAND : tA >= T_FLY;
   const dName = up(ev?.card_removed || death?.name || "");
   const rName = up(ev?.replacement_card || "");
 
@@ -209,6 +227,8 @@ export default function OverlayShortFrame() {
   const cur = survive
     ? (free ? { hook: "PARDONED.", sub: `${d?.wins || 0}–${d?.losses || 0} · ${up(cardName)} WALKS FREE` }
       : { hook: "DAY SURVIVED.", sub: `${d?.wins || 0}–${d?.losses || 0} · THE DECK LIVES ANOTHER DAY` })
+    : death?.roll
+    ? { hook: "THE FOURTH LOSS.", sub: landed ? `${rName} JOINS THE DECK · PLAY ON` : `${dName || "THE CONDEMNED CARD"} ROTS` }
     : death
     ? { hook: "DEATH RUN.", sub: landed ? `${dName} ROTTED · SOMETHING CRAWLED OUT` : `${d?.wins || 0}–${d?.losses || 0} · ${dName || "THE CONDEMNED CARD"} ROTS` }
     : h.hooks[turn % h.hooks.length];
@@ -332,7 +352,7 @@ export default function OverlayShortFrame() {
       )}
 
       {/* The second loss: the execution plays inside the game window (or ?demo=death to test) */}
-      {death && d && <VerticalExecution ev={ev} tA={tA} />}
+      {death && d && <VerticalExecution ev={ev} tA={tA} roll={Boolean(death.roll)} />}
       
       {/* Like / Subscribe after every game, bottom-right of the game window (never over a big moment) */}
       <CtaPopup pos={{ left: 770, top: WIN.y + WIN.h - 150, width: 290 }}
@@ -389,14 +409,17 @@ const T_IMPACT = 3650; // the axe hits (ChoppingBlock)
 const VX_RND_GAPS = [70, 70, 70, 75, 80, 90, 100, 115, 135, 160, 190, 230, 280, 340];
 const T_LAND = VX_RND_GAPS.reduce((t, g) => t + g, 14200); // the scavenged card lands on the block (ChoppingBlock)
 const T_FLY = T_LAND + 600; // ...and flies into the game (OverlayDeath FLY_AFTER_AXE_MS)
+const ROLL_LAND = T_LAND - 9000; // Season 2 "roll": ChoppingBlock skips the first 9s (the axe), so the card lands ~7s in
+const ROLL_HOLD_MS = 12500; // must match OverlayDeck: the randomiser, then a few seconds on the new card
 const CB_W = 432; // the chopping block's size in the sidebar
 const CB_H = 758;
 const CB_S = WIN.h / CB_H; // scaled to the window's height
 if (typeof Image !== "undefined") { new Image().src = DEATH_RUN_IMG; new Image().src = ROT_BG; }
 
-function VerticalExecution({ ev, tA }) {
-  const waiting = !ev || tA < 0; // DEATH RUN while the axe hasn't lifted yet
-  const landed = tA >= T_FLY;
+function VerticalExecution({ ev, tA, roll }) {
+  // Season 2 (roll): no DEATH RUN and no big card, just the randomiser, which ends on the new card
+  const waiting = !ev || (!roll && tA < 0); // DEATH RUN while the axe hasn't lifted yet
+  const landed = !roll && tA >= T_FLY;
   return (
     <div style={{ position: "absolute", left: WIN.x, top: WIN.y, width: WIN.w, height: WIN.h, zIndex: 50, overflow: "hidden", pointerEvents: "none",
       background: `#08040f url(${ROT_BG}) center / cover`, animation: "vxIn .6s ease both" }}>
@@ -419,7 +442,7 @@ function VerticalExecution({ ev, tA }) {
         <div style={{ position: "absolute", left: (WIN.w - CB_W * CB_S) / 2, top: 0, width: CB_W, height: CB_H,
           transform: `scale(${CB_S})`, transformOrigin: "0 0", animation: "vxIn .5s ease both",
           background: "rgba(8,9,13,.72)", borderRadius: 14, boxShadow: "0 0 30px rgba(150,80,255,.5)" }}>
-          <ChoppingBlock mode="rot" name={ev.card_removed} image={ev.card_removed_image}
+          <ChoppingBlock mode={roll ? "roll" : "rot"} name={ev.card_removed} image={ev.card_removed_image}
             newName={ev.replacement_card} newImage={ev.replacement_card_image}
             rarity={ev.rarity_roll} rollCards={ev.roll_cards} playSound={false} />
         </div>
