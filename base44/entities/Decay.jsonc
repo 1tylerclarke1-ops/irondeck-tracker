@@ -14,6 +14,15 @@
       "type": "integer",
       "description": "Attempt number that triggered this decay"
     },
+    "revived": {
+      "type": "boolean",
+      "description": "Season 2: undone by a perfect day (or a banked revive): the card came back, the replacement left"
+    },
+    "revived_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When this rot was undone"
+    },
     "card_removed": {
       "type": "string",
       "description": "Name of the card removed"
