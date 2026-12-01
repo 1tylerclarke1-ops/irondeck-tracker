@@ -55,6 +55,11 @@
       "type": "string",
       "description": "JSON text tracking per-card pardon counts"
     },
+    "revives_banked": {
+      "type": "integer",
+      "default": 0,
+      "description": "Season 2: perfect days banked when nothing had rotted yet; each one revives a rotted card of Tyler's choosing"
+    },
     "last_pardoned": {
       "type": "string",
       "description": "Card most recently pardoned from a block"
