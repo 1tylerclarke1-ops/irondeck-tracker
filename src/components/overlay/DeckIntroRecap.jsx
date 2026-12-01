@@ -692,6 +692,8 @@ export default function DeckIntroRecap({ season, onDone, onBadge }) {
 
   const missed = log?.result === "missed";
   const died = log?.result === "died" || missed; // a missed day shows its rot like a death
+  // Season 2 has no Death Run: a day with 4 losses is "ROTTED" (the day was still played out)
+  const rottedDay = Number(season?.season_number) >= 2 && log?.result === "died";
   const fadingOut = at(t, T_OUT);
   const headIn = at(t, T_HEAD_IN);
   const headUp = at(t, T_HEAD_UP);
@@ -704,6 +706,8 @@ export default function DeckIntroRecap({ season, onDone, onBadge }) {
     ? ""
     : missed
     ? `${missedN} missed day${missedN > 1 ? "s" : ""} · the condemned card rotted anyway`
+    : rottedDay
+    ? `Day ${log.day ?? "—"} · ${wl} · The 4th loss rotted the condemned card`
     : died
     ? `Day ${log.day ?? "—"} · Lost ${wl} · Run ended at ${
         log.run_wins_after ?? 0
@@ -809,9 +813,9 @@ export default function DeckIntroRecap({ season, onDone, onBadge }) {
               transition: `opacity 0.8s ease, transform 0.9s ${EASE}, filter 0.8s ease`,
             }}
           >
-            {missed ? (
+            {missed || rottedDay ? (
               <div style={{ ...solid(118, "#D9C6FF"), textAlign: "center", padding: "40px 0" }}>
-                {missedN > 1 ? `${missedN} MISSED DAYS` : "MISSED DAY"}
+                {rottedDay ? "ROTTED" : missedN > 1 ? `${missedN} MISSED DAYS` : "MISSED DAY"}
               </div>
             ) : (
               <img
