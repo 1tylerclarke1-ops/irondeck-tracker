@@ -49,6 +49,9 @@ const times = (start, gaps) => { let t = start; return [start, ...gaps.map((g) =
 const RAR_T = times(T_RAR, RAR_GAPS);
 const RND_T = times(T_RND, RND_GAPS);
 const T_LAND = RND_T[RND_T.length - 1];
+// Season 2 "roll" mode: no axe or rot, just the randomiser. Its animations run the same
+// timeline but start 2s before the rarity roll (the first 9s are skipped).
+const ROLL_SKIP = T_SCAV - 2000;
 const RARITY = { common: { label: "COMMON", color: "#d9dde3" }, uncommon: { label: "UNCOMMON", color: "#9fd3ee" } };
 
 // Keyframes that show a layer only during its own steps (held with step-end).
@@ -221,12 +224,16 @@ function Half({ image, clip, seed, anim, clock }) {
   );
 }
 
-export default function ChoppingBlock({ mode, name, image, day, sentence, recapture, newName, newImage, rarity, rollCards, playSound }) {
+export default function ChoppingBlock({ mode, name, image, day, sentence, recapture, newName, newImage, rarity, rollCards, playSound, s2 }) {
   const rot = mode === "rot";
+  const roll = mode === "roll"; // Season 2: the 4th loss, no execution, just the randomiser
+  const scav = rot || roll;
+  const SKIP = roll ? ROLL_SKIP : 0;
+  const anim = (n, timing) => n + " " + ROT_MS + "ms " + timing + " " + -SKIP + "ms both";
     const free = mode === "free"; // the last day survived: the card walks free
   // Hope: how far the golden frame has grown (one step per day survived); on release it plays to the end.
   const sent = Number(sentence) || 3;
-  const served = rot ? 0 : free ? sent - 1 : Math.max(0, (Number(day) || 1) - 1);
+  const served = scav ? 0 : free ? sent - 1 : Math.max(0, (Number(day) || 1) - 1);
   const hopeAt = Math.min(7, Math.floor((served / sent) * 10));
   const [hopeIdx, setHopeIdx] = useState(hopeAt);
   const [freeStep, setFreeStep] = useState(0); // 1: the stump heals, 2: the card lifts off and walks free
@@ -267,6 +274,8 @@ export default function ChoppingBlock({ mode, name, image, day, sentence, recapt
   const shakeShakes = [...Array(8)].map((_, i) => pc(2750 + i * 110) + " { transform: translate(" + (i % 2 ? 3 : -3) + "px, " + (i % 2 ? -1 : 1) + "px) }").join(" ");
   const styleContent = [
     "@keyframes cbGlow { 0%,100% { box-shadow: 0 0 26px 4px rgba(150,80,255,.5) } 50% { box-shadow: 0 0 46px 12px rgba(150,80,255,.85) } }",
+    "@keyframes cbOldOut { 0%,45% { opacity: 1; filter: none } 100% { opacity: 0; filter: grayscale(1) brightness(.5) sepia(.4) hue-rotate(220deg) } }",
+    "@keyframes cbLandStay { 0%," + pc(T_LAND) + " { transform: scale(1) } " + pc(T_LAND + 150) + " { transform: scale(1.08) } " + pc(T_LAND + 500) + ",100% { transform: scale(1) } }",
     "@keyframes cbHopeIn { from { opacity: 0; transform: scale(.88) } to { opacity: 1; transform: scale(1) } }",
     "@keyframes cbHopeBreathe { 0%,100% { filter: brightness(1) } 50% { filter: brightness(1.22) } }",
     "@keyframes cbFlash { 0% { opacity: 0; transform: scale(.5) } 20% { opacity: 1 } 100% { opacity: 0; transform: scale(1.6) } }",
@@ -319,7 +328,7 @@ export default function ChoppingBlock({ mode, name, image, day, sentence, recapt
       )}
 
       {/* Hope: the golden frame behind the card, one stage further for each day survived */}
-      {HOPE_IMG && !rot && (free || served > 0) && (
+      {HOPE_IMG && !scav && (free || served > 0) && (
         <div style={{ position: "absolute", left: "50%", bottom: CARD_BOTTOM + CARD_H / 2 - HOPE_H / 2 + (lifted ? FREE_RISE : 0), width: HOPE_W, height: HOPE_H,
           marginLeft: -HOPE_W / 2, pointerEvents: "none", backgroundImage: "url(" + HOPE_IMG + ")", backgroundRepeat: "no-repeat",
           backgroundSize: HOPE_W * HOPE_N + "px " + HOPE_H + "px", backgroundPosition: -hopeIdx * HOPE_W + "px 0",
@@ -342,13 +351,13 @@ export default function ChoppingBlock({ mode, name, image, day, sentence, recapt
 
       {/* Heading, name and sentence */}
       <div style={{ position: "absolute", left: 0, right: 0, top: 14, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, zIndex: 3,
-        animation: rot && newName ? "cbHdrOut " + ROT_MS + "ms linear both" : "none", opacity: lifted ? 0 : 1, transition: "opacity .6s ease" }}>
-        <div style={{ ...(rot || wait ? purpleText(32) : goldText(32)), letterSpacing: 3, whiteSpace: "nowrap" }}>
-          {rot ? "THE BLADE FALLS" : wait ? "DEATH RUN" : "ON THE CHOPPING BLOCK"}
+        animation: scav && newName ? anim("cbHdrOut", "linear") : "none", opacity: lifted ? 0 : 1, transition: "opacity .6s ease" }}>
+        <div style={{ ...(scav || wait ? purpleText(32) : goldText(32)), letterSpacing: 3, whiteSpace: "nowrap" }}>
+          {rot ? "THE BLADE FALLS" : roll ? "THE FOURTH LOSS" : wait ? "DEATH RUN" : "ON THE CHOPPING BLOCK"}
         </div>
-        {!rot && !wait && recapture && <div style={{ ...purpleText(22), letterSpacing: 3 }}>THE EXECUTIONER REMEMBERS</div>}
+        {!scav && !wait && recapture && <div style={{ ...purpleText(22), letterSpacing: 3 }}>THE EXECUTIONER REMEMBERS</div>}
         <div style={{ ...goldText(30), lineHeight: 1, maxWidth: 420, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{(name || "").toUpperCase()}</div>
-        {rot || wait ? (
+        {scav || wait ? (
           <div style={{ ...steelText(24) }}>{wait ? "THE BLADE IS RAISED…" : "THE CONDEMNED CARD ROTS"}</div>
         ) : (
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -363,24 +372,24 @@ export default function ChoppingBlock({ mode, name, image, day, sentence, recapt
         )}
       </div>
 
-      {rot && newImage && (
+      {scav && newImage && (
         <>
           <div style={{ position: "absolute", left: 0, right: 0, top: 14, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, zIndex: 3,
-            animation: "cbH1 " + ROT_MS + "ms linear both" }}>
+            animation: anim("cbH1", "linear") }}>
             <div style={{ ...goldText(32), letterSpacing: 3 }}>THE RARITY ROLL</div>
             <div style={{ ...steelText(24) }}>COMMON OR UNCOMMON?</div>
           </div>
           <div style={{ position: "absolute", left: 0, right: 0, top: 14, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, zIndex: 3,
-            animation: "cbH2 " + ROT_MS + "ms linear both" }}>
+            animation: anim("cbH2", "linear") }}>
             <div style={{ ...goldText(32), letterSpacing: 3 }}>SCAVENGING…</div>
             {rar && <div style={{ ...steelText(24), color: rar.color }}>{"AN " + rar.label + " RISES FROM THE ROT"}</div>}
           </div>
         </>
       )}
 
-      {rot && newName && (
+      {scav && newName && (
         <div style={{ position: "absolute", left: 0, right: 0, top: 14, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, zIndex: 3,
-          animation: "cbHdrIn " + ROT_MS + "ms linear both" }}>
+          animation: anim("cbHdrIn", "linear") }}>
           <div style={{ ...goldText(32), letterSpacing: 3, whiteSpace: "nowrap" }}>SCAVENGED</div>
           <div style={{ ...goldText(30), lineHeight: 1, maxWidth: 420, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{newName.toUpperCase()}</div>
           <div style={{ ...steelText(24) }}>{rar ? "AN " + rar.label + " JOINS THE DECK" : "JOINS THE DECK"}</div>
@@ -392,7 +401,7 @@ export default function ChoppingBlock({ mode, name, image, day, sentence, recapt
         animation: rot ? "cbShake " + ROT_MS + "ms linear both" : "none", transition: "bottom 1.4s cubic-bezier(.2,.8,.3,1)" }}>
         {!rot && (
           <div style={{ position: "absolute", inset: 0, borderRadius: 13, overflow: "hidden",
-            animation: lifted ? "cbGold 2.4s ease-in-out infinite" : "cbGlow 2.4s ease-in-out infinite" }}>
+            animation: lifted ? "cbGold 2.4s ease-in-out infinite" : roll ? "cbOldOut 2600ms ease-in both" : "cbGlow 2.4s ease-in-out infinite" }}>
             {image && <img src={image} alt={name} style={{ width: "100%", height: "100%", maxWidth: "none", display: "block" }} />}
           </div>
         )}
@@ -430,39 +439,39 @@ export default function ChoppingBlock({ mode, name, image, day, sentence, recapt
               background: "#d4baff", boxShadow: "0 0 8px 2px rgba(150,90,255,.9)", opacity: 0,
               animation: "cbSpore 3s ease-out " + p.d + "ms infinite" }} />
           ))}
+        </>
+      )}
           {/* The scavenge: rarity roll, then the randomiser, inside the card's outline */}
-          {newImage && (
+          {scav && newImage && (
             <div style={{ position: "absolute", left: "50%", bottom: CARD_BOTTOM, width: CARD_W, height: CARD_H, marginLeft: -CARD_W / 2, zIndex: 2,
-              animation: "cbLand " + ROT_MS + "ms ease-out both" }}>
+              animation: anim(roll ? "cbLandStay" : "cbLand", "ease-out") }}>
               {/* the empty outline, glowing */}
               <div style={{ position: "absolute", inset: 0, borderRadius: 13, border: "3px solid #FFD38A", background: "rgba(10,6,18,.78)",
-                boxShadow: "0 0 30px 6px rgba(255,170,60,.55), inset 0 0 30px rgba(150,80,255,.5)", animation: "cbSlot " + ROT_MS + "ms linear both" }} />
+                boxShadow: "0 0 30px 6px rgba(255,170,60,.55), inset 0 0 30px rgba(150,80,255,.5)", animation: anim("cbSlot", "linear") }} />
               {/* rarity roll */}
               {["common", "uncommon"].map((r, i) => (
                 <div key={r} style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", opacity: 0,
-                  animation: "cbR" + i + " " + ROT_MS + "ms step-end both" }}>
+                  animation: anim("cbR" + i, "step-end") }}>
                   <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 800, fontSize: 44, letterSpacing: 3,
                     color: RARITY[r].color, textShadow: "0 0 3px #000, 0 0 18px rgba(255,255,255,.35)",
-                    animation: "cbStamp " + ROT_MS + "ms ease-out both" }}>{RARITY[r].label}</div>
+                    animation: anim("cbStamp", "ease-out") }}>{RARITY[r].label}</div>
                 </div>
               ))}
               {/* randomiser: candidate cards flick through, slowing to the pick */}
               {rollSeq.map((src, i) => (
                 <div key={i} style={{ position: "absolute", inset: 0, borderRadius: 13, overflow: "hidden", opacity: 0,
-                  animation: "cbC" + i + " " + ROT_MS + "ms step-end both" }}>
+                  animation: anim("cbC" + i, "step-end") }}>
                   <img src={src} alt="" style={{ width: "100%", height: "100%", maxWidth: "none", display: "block" }} />
                 </div>
               ))}
               {/* the landing: gold burst and glow */}
               <div style={{ position: "absolute", inset: -40, borderRadius: "50%", pointerEvents: "none",
                 background: "radial-gradient(closest-side, rgba(255,236,200,.9), rgba(255,160,60,.5) 45%, transparent 75%)",
-                mixBlendMode: "screen", animation: "cbBurst " + ROT_MS + "ms ease-out both" }} />
+                mixBlendMode: "screen", animation: anim("cbBurst", "ease-out") }} />
               <div style={{ position: "absolute", inset: 0, borderRadius: 13, pointerEvents: "none",
-                animation: "cbGold 2.4s ease-in-out " + T_LAND + "ms infinite" }} />
+                animation: "cbGold 2.4s ease-in-out " + (T_LAND - SKIP) + "ms infinite" }} />
             </div>
           )}
-        </>
-      )}
 
       {/* Preload the Death Run images so they're ready the instant it starts */}
       {!rot && [STUMP_IMG, STUMP_ROT_IMG, AXE_IMG, TRAIL_IMG, ROT_FRAMES_IMG].map((src) => (
@@ -479,9 +488,9 @@ export default function ChoppingBlock({ mode, name, image, day, sentence, recapt
         </div>
       )}
 
-      {!rot && !wait && !free && (
+      {!scav && !wait && !free && (
         <div style={{ position: "absolute", left: 0, right: 0, bottom: 14, ...steelText(24), textShadow: "0 0 3px #000, 0 2px 6px #000, 0 0 14px #000" }}>
-          LOSE TODAY, AND IT ROTS.
+          {s2 ? "FOUR LOSSES TODAY, AND IT ROTS." : "LOSE TODAY, AND IT ROTS."}
         </div>
       )}
     </div>
