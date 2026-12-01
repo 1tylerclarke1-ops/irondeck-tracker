@@ -13,12 +13,12 @@ const AFTER_RESULT_MS = 4000; // after the helper reports the result
 // In the 1920×1080 Layout (game window: x 480, y 270, 1440×810). "fixed" lets it leave the sidebar.
 const CTA_POS = { left: 1365, top: 905, width: 340 };
 
-export default function CtaPopup({ blocked = false, wins = 0, losses = 0, pos = CTA_POS }) {
+export default function CtaPopup({ blocked = false, wins = 0, losses = 0, pos = CTA_POS, s2 = false }) {
   const [show, setShow] = useState(false);
   const blockedRef = useRef(blocked);
   blockedRef.current = blocked;
   const scoreRef = useRef({ wins, losses });
-  scoreRef.current = { wins, losses };
+  scoreRef.current = { wins, losses, s2 };
   const vidRef = useRef(null);
   const nextRef = useRef(null);
 
@@ -35,8 +35,11 @@ export default function CtaPopup({ blocked = false, wins = 0, losses = 0, pos = 
       if (!m || m.id === lastId) return;
       lastId = m.id;
       // The game that ends the day: the execution or SURVIVED plays instead
-      const { wins: w, losses: l } = scoreRef.current;
-      const ends = m.applied ? false : m.result === "loss" ? l + 1 >= 2 : w + 1 >= 7;
+      // (Season 2: the 4th loss plays the randomiser, and game 7 ends the day)
+      const { wins: w, losses: l, s2: isS2 } = scoreRef.current;
+      const ends = m.applied ? false
+        : isS2 ? (m.result === "loss" && l + 1 === 4) || w + l + 1 >= 7
+        : m.result === "loss" ? l + 1 >= 2 : w + 1 >= 7;
       if (ends) return;
       clearTimeout(t);
       t = setTimeout(play, AFTER_RESULT_MS);
