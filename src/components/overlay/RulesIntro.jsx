@@ -5,19 +5,19 @@ import { goldText, steelText, purpleText } from "@/lib/overlayText";
 // Each slide: a heading and up to three lines. Times are in ms (paced for the voiceover).
 
 const SLIDES = [
-  { ms: 5000, kicker: "SEASON 1 · DAY 1", head: "CAN A ROTTING DECK", sub: "REACH MYTHIC?" },
-  { ms: 7000, kicker: "RULE 1", head: "ONE ROUND A DAY",
-    lines: ["Ranked, best-of-one.", "7 wins and the deck survives the day.", "2 losses is a DEATH RUN."] },
+  { ms: 5000, kicker: "SEASON 2 · NEW RULES", head: "CAN A ROTTING DECK", sub: "REACH MYTHIC?" },
+  { ms: 7000, kicker: "RULE 1", head: "SEVEN GAMES A DAY",
+    lines: ["Ranked, best-of-one. Every day is exactly 7 games.", "Win 4 and the deck survives the day.", "No early finish. No game 8."] },
   { ms: 7000, kicker: "RULE 2", head: "THE CONDEMNED",
-    lines: ["Every day the shuffle condemns one rare or mythic.", "It goes on the chopping block.", "Lose today, and it rots."] },
+    lines: ["Every day the shuffle condemns one rare or mythic.", "It goes on the chopping block.", "Lose 4 games today, and it rots."] },
   { ms: 7000, kicker: "RULE 3", head: "THE ROT",
-    lines: ["The condemned card is executed.", "A random common or uncommon", "is scavenged in its place."] },
+    lines: ["The 4th loss rots the condemned card.", "A random common or uncommon replaces it,", "and the games carry on."] },
   { ms: 8000, kicker: "RULE 4", head: "THE PARDON",
     lines: ["Survive 3 days on the block and it walks free.", "But the executioner remembers.", "Caught again: 2 days. Then 1."] },
-  { ms: 8000, kicker: "RULE 5", head: "NO MERCY",
-    lines: ["Nothing is ever resurrected. Nothing is shielded.", "Miss a day, and the card rots anyway.", "Only a new season brings a fresh deck."] },
+  { ms: 8000, kicker: "RULE 5", head: "THE PERFECT DAY",
+    lines: ["Go 7–0 and the last rotted card comes back.", "Nothing rotted yet? The revive is banked,", "to bring back a card of my choosing."] },
   { ms: 7000, kicker: "THE SMALL PRINT", head: "FAIR PLAY",
-    lines: ["Any deck is allowed: netdeck or homebrew.", "No mulligans: you keep the opening hand.", "A draw counts as nothing. A disconnect is a loss only if Arena says so."] },
+    lines: ["Any deck is allowed. One mulligan per game.", "Miss a day, and the condemned card rots anyway.", "A draw counts as nothing. A disconnect is a loss only if Arena says so."] },
   { ms: 6500, kicker: "THE GOAL", head: "MYTHIC",
     lines: ["The climb carries on, season after season,", "until this deck reaches Mythic."] },
 ];
