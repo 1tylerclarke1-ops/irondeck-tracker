@@ -57,6 +57,8 @@ const SLOT_GAP = 6;
 
 // Win slots are 1-7: a slot fills once that many wins are reached.
 const WIN_SLOTS = [1, 2, 3, 4, 5, 6, 7];
+// Season 2: a lost game (and the loss count) uses the lit medallion turned rot-purple, so its number stays bright
+const LOSS_TINT = "hue-rotate(230deg) saturate(1.25) brightness(1.08) drop-shadow(0 0 8px rgba(150,80,255,.85))";
 
 function activeKey(slot, wins) {
   return slot <= wins ? "won" : "future";
@@ -329,9 +331,9 @@ export default function Overlay({ embedded = false } = {}) {
                   games[i] === "L" ? (
                     // a lost game: its own game number, in the rot colours (the loss count is in the diamonds below)
                     <div key={slot} style={{ width: SLOT_W, height: SLOT_W }}>
-                      <img src={DIAMONDS.future[slot]} alt="" draggable={false}
+                      <img src={DIAMONDS.won[slot]} alt="" draggable={false}
                         style={{ width: SLOT_W, height: SLOT_W, objectFit: "contain", pointerEvents: "none",
-                          filter: `sepia(1) saturate(5) hue-rotate(215deg) brightness(.95) drop-shadow(0 0 8px ${RED_GLOW})`,
+                          filter: LOSS_TINT,
                           animation: flashPip !== null && i === games.length - 1 ? "ov-pipflash 0.4s ease-out" : "none" }} />
                     </div>
                   ) : (
@@ -423,7 +425,14 @@ export default function Overlay({ embedded = false } = {}) {
             }}
           >
             <div style={{ display: "flex", gap: "0.45rem", alignItems: "center" }}>
-              {(isS2 ? [0, 1, 2, 3] : [0, 1]).map((i) => {
+              {isS2 && [1, 2, 3, 4].map((k) => (
+                // Season 2 loss count: numbered 1–4 (lit in the rot colours once reached)
+                <img key={"s2l" + k} src={(losses >= k ? DIAMONDS.won : DIAMONDS.future)[k]} alt="" draggable={false}
+                  style={{ width: 72, height: 72, objectFit: "contain", pointerEvents: "none",
+                    filter: losses >= k ? LOSS_TINT : "none",
+                    animation: flashPip === k - 1 ? "ov-pipflash 0.4s ease-out" : "none" }} />
+              ))}
+              {!isS2 && [0, 1].map((i) => {
                 const last = isS2 ? 3 : 1; // the loss that rots the card
                 const filled = losses > i;
                 const src = !filled ? LOSS_EMPTY : i === last ? LOSS_2 : LOSS_1;
