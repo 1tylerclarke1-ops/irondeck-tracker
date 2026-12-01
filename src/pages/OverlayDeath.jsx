@@ -276,6 +276,7 @@ export default function OverlayDeath() {
     // ?demo=rot: load again right at the demo's start time, so it plays on the dot
     const demoT = isDemoRot ? setTimeout(() => stopLive.now?.(), Math.max(0, demoBorn - Date.now() + 50)) : null;
     return () => {
+      clearTimeout(demoT);
       active = false;
       stopLive();
     };
