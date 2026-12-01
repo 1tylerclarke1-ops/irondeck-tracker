@@ -5,8 +5,11 @@
 // in sync even though OBS loads them separately. Refresh to play it again.
 export const isDemoDeath =
   typeof window !== "undefined" && new URLSearchParams(window.location.search).get("demo") === "death";
+// Season 2: ?demo=rot plays the 4th-loss rot (loss screen + randomiser) the same way.
+export const isDemoRot =
+  typeof window !== "undefined" && new URLSearchParams(window.location.search).get("demo") === "rot";
 const STEP = 20000;
-const born = isDemoDeath ? Math.ceil((Date.now() + 4000) / STEP) * STEP : 0;
+const born = isDemoDeath || isDemoRot ? Math.ceil((Date.now() + 4000) / STEP) * STEP : 0;
 const img = (c) => (c?.scryfall_id ? `https://api.scryfall.com/cards/${c.scryfall_id}?format=image&version=normal` : "");
 
 // Same seed on both pages -> same shuffle.
@@ -24,7 +27,7 @@ function seeded(seed) {
 export const demoBorn = born;
 let cached = null;
 export function demoDeathEvent(season, cards) {
-  if (!isDemoDeath || !season || Date.now() < born) return null;
+  if (!(isDemoDeath || isDemoRot) || !season || Date.now() < born) return null;
   if (cached) return cached;
   const live = (cards || [])
     .filter((c) => (Number(c.copies) || 0) > 0 && (c.zone || "main") === "main")
@@ -40,7 +43,7 @@ export function demoDeathEvent(season, cards) {
   const winner = roll[roll.length - 1];
   const at = new Date(born).toISOString();
   cached = {
-    id: "demo-" + born, season_id: season.id, run_id: "demo", step: "death",
+    id: "demo-" + born, season_id: season.id, run_id: "demo", step: isDemoRot ? "rot" : "death",
     created_date: at, updated_at: at, updated_date: at,
     chosen_card: victim.name, card_removed: victim.name, card_removed_image: img(victim),
     replacement_card: winner.name, replacement_card_image: img(winner),
