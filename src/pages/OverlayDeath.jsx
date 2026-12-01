@@ -125,7 +125,11 @@ const preloadImages = (urls) =>
 // No Death Run. A loss screen covers the game while the sidebar randomises the
 // replacement; it fades the moment the new card lands, and the new card stays big
 // over the game for 5 more seconds (so the lost game is left behind), then fades.
-const S2_LAND_MS = 7600; // from the rot: the sidebar's randomiser lands the new card at ~7.6s
+// The shuffle in the middle of the game runs on the sidebar randomiser's clock (ChoppingBlock "roll"):
+// rarity roll from 2.6s, card shuffle from 5.2s, landing on the new card at ~7.2s.
+const S2_RAR_T = ((t) => [t, ...[90, 90, 90, 100, 110, 130, 160, 200, 250, 320, 420].map((g) => (t += g))])(2600);
+const S2_RND_T = ((t) => [t, ...[70, 70, 70, 75, 80, 90, 100, 115, 135, 160, 190, 230, 280, 340].map((g) => (t += g))])(5200);
+const S2_LAND_MS = S2_RND_T[S2_RND_T.length - 1]; // the shuffle lands on the new card (~7.2s)
 const S2_ON_PURPLE_MS = 2000; // the new card sits on the purple loss screen this long before it fades
 const S2_LOSS_MS = S2_LAND_MS + S2_ON_PURPLE_MS; // when the purple loss screen fades away
 const S2_CARD_MS = 5000; // the new card stays this much longer than the loss screen
@@ -135,10 +139,20 @@ const S2_TOTAL_MS = S2_LOSS_MS + S2_CARD_MS + S2_FADE_MS;
 function S2RotScreen({ ev, born }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 100);
+    const id = setInterval(() => setNow(Date.now()), 30);
     return () => clearInterval(id);
   }, []);
   const lt = now - born;
+  // The shuffle: which rarity, then which candidate card, is showing right now
+  const stepAt = (ts) => ts.reduce((i, t, k) => (lt >= t ? k : i), -1);
+  const rStep = stepAt(S2_RAR_T);
+  const cStep = stepAt(S2_RND_T);
+  const chosen = ev.rarity_roll === "uncommon" ? 1 : 0;
+  const rLast = S2_RAR_T.length - 1;
+  const rarityLabel = rStep < 0 ? "" : (rStep + rLast + chosen) % 2 === 1 ? "UNCOMMON" : "COMMON";
+  const pool = (ev.roll_cards || []).map((c) => c.image_url).filter((u) => u && u !== ev.replacement_card_image);
+  const shuffleImg = cStep < 0 ? "" : cStep >= S2_RND_T.length - 1 || !pool.length ? ev.replacement_card_image : pool[cStep % pool.length];
+  const sub = lt < S2_RAR_T[0] ? "THE CONDEMNED CARD ROTS" : cStep < 0 ? "THE RARITY ROLL · COMMON OR UNCOMMON?" : "SCAVENGING…";
   const lossOn = lt < S2_LOSS_MS;
   const cardOn = lt >= S2_LAND_MS - 200 && lt < S2_LOSS_MS + S2_CARD_MS;
   const up = (s) => (s || "").toUpperCase();
@@ -162,16 +176,30 @@ function S2RotScreen({ ev, born }) {
       <div style={{ position: "absolute", inset: 0, opacity: lt < S2_LAND_MS - 200 ? 1 : 0, transition: "opacity .4s ease" }}>
         <div style={{ position: "absolute", left: 0, right: 0, top: 70, animation: "s2Slam .7s ease-out both" }}>
           <div style={{ ...purpleText(110), letterSpacing: 8, lineHeight: 1 }}>THE FOURTH LOSS</div>
-          <div style={{ ...steelText(44), marginTop: 14 }}>THE CONDEMNED CARD ROTS</div>
+          <div style={{ ...steelText(44), marginTop: 14 }}>{sub}</div>
         </div>
+        {/* The rotted card drains, then its slot runs the rarity roll and the card shuffle */}
         {ev.card_removed_image && (
           <div style={{ position: "absolute", left: (1440 - 300) / 2, top: 300, width: 300, height: 419, borderRadius: 16, overflow: "hidden",
-            boxShadow: "0 0 40px 10px rgba(150,80,255,.7)", animation: "s2In .6s ease .3s both, s2Drain 3s ease-in 1.2s both" }}>
-            <img src={ev.card_removed_image} alt="" style={{ width: "100%", height: "100%", maxWidth: "none", display: "block" }} />
+            boxShadow: "0 0 40px 10px rgba(150,80,255,.7)", opacity: lt < S2_RAR_T[0] - 300 ? 1 : 0, transition: "opacity .4s ease" }}>
+            <div style={{ position: "absolute", inset: 0, animation: "s2In .6s ease .3s both, s2Drain 2s ease-in .6s both" }}>
+              <img src={ev.card_removed_image} alt="" style={{ width: "100%", height: "100%", maxWidth: "none", display: "block" }} />
+            </div>
+          </div>
+        )}
+        {lt >= S2_RAR_T[0] - 300 && (
+          <div style={{ position: "absolute", left: (1440 - 300) / 2, top: 300, width: 300, height: 419, borderRadius: 16, overflow: "hidden",
+            border: "3px solid #FFD38A", background: "rgba(10,6,18,.8)", boxShadow: "0 0 34px 8px rgba(255,170,60,.55), inset 0 0 30px rgba(150,80,255,.5)",
+            display: "flex", alignItems: "center", justifyContent: "center", animation: "s2In .3s ease both" }}>
+            {cStep < 0 && rarityLabel && (
+              <div style={{ fontWeight: 800, fontSize: 56, letterSpacing: 3, color: rarityLabel === "UNCOMMON" ? "#9fd3ee" : "#d9dde3",
+                textShadow: "0 0 3px #000, 0 0 18px rgba(255,255,255,.35)" }}>{rarityLabel}</div>
+            )}
+            {shuffleImg && <img src={shuffleImg} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", maxWidth: "none", display: "block" }} />}
           </div>
         )}
         <div style={{ position: "absolute", left: 0, right: 0, bottom: 34, ...goldText(46), animation: "s2In .6s ease .6s both" }}>
-          {up(ev.card_removed)}
+          {cStep >= 0 ? "" : up(ev.card_removed)}
         </div>
       </div>
       </div>
