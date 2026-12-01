@@ -327,10 +327,12 @@ export default function Overlay({ embedded = false } = {}) {
             {isS2
               ? WIN_SLOTS.map((slot, i) =>
                   games[i] === "L" ? (
-                    <div key={slot} style={{ width: SLOT_W, height: SLOT_W, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                      <img src={LOSS_1} alt="" draggable={false}
-                        style={{ width: 84, height: 84, objectFit: "contain", filter: `drop-shadow(0 0 8px ${RED_GLOW})`,
-                          animation: flashPip !== null && i === games.length - 1 ? "ov-pipflash 0.4s ease-out" : "none", pointerEvents: "none" }} />
+                    // a lost game: its own game number, in the rot colours (the loss count is in the diamonds below)
+                    <div key={slot} style={{ width: SLOT_W, height: SLOT_W }}>
+                      <img src={DIAMONDS.future[slot]} alt="" draggable={false}
+                        style={{ width: SLOT_W, height: SLOT_W, objectFit: "contain", pointerEvents: "none",
+                          filter: `sepia(1) saturate(5) hue-rotate(215deg) brightness(.95) drop-shadow(0 0 8px ${RED_GLOW})`,
+                          animation: flashPip !== null && i === games.length - 1 ? "ov-pipflash 0.4s ease-out" : "none" }} />
                     </div>
                   ) : (
                     <Medallion
