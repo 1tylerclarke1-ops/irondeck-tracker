@@ -65,6 +65,10 @@
       "default": 0,
       "description": "Losses in the current round"
     },
+    "round_results": {
+      "type": "string",
+      "description": "Season 2: this round's games in order, e.g. WLWWL (W = win, L = loss)"
+    },
     "round_status": {
       "type": "string",
       "enum": [
