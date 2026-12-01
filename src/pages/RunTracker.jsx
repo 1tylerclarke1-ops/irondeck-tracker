@@ -201,6 +201,7 @@ export default function RunTracker() {
 
   const startRound = async () => {
     setBusy(true);
+    setPerfect(null);
     try {
       const m = await handleMissedDays();
       if (!m.ok) return;
