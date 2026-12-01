@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { isSameDay, parseISO } from "date-fns";
 import { base44 } from "@/api/base44Client";
 import { liveReload } from "@/lib/liveReload";
-import { demoDeathEvent } from "@/lib/demoDeath";
+import { demoDeathEvent, isDemoRot, demoBorn } from "@/lib/demoDeath";
 import { loadDayLogs, roundDay } from "@/lib/roundDay";
 import DeckRow from "@/components/overlay/DeckRow";
 import { goldText, steelText, irondeckText } from "@/lib/overlayText";
@@ -179,7 +179,10 @@ export default function OverlayDeck({ outro } = {}) {
     };
     const stopLive = liveReload(["Season", "Card", "Run", "Decay", "DayLog", "DecayEvent", "Climb"], load);
     reloadNow.current = stopLive.now;
+    // ?demo=rot: load again right at the demo's start time, so the randomiser starts on the dot
+    const demoT = isDemoRot ? setTimeout(() => stopLive.now?.(), Math.max(0, demoBorn - Date.now() + 50)) : null;
     return () => {
+      clearTimeout(demoT);
       active = false;
       stopLive();
     };
