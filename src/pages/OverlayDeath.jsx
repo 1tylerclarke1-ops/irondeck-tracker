@@ -125,7 +125,9 @@ const preloadImages = (urls) =>
 // No Death Run. A loss screen covers the game while the sidebar randomises the
 // replacement; it fades the moment the new card lands, and the new card stays big
 // over the game for 5 more seconds (so the lost game is left behind), then fades.
-const S2_LOSS_MS = 7600; // from the rot: the sidebar's randomiser lands the new card at ~7.6s
+const S2_LAND_MS = 7600; // from the rot: the sidebar's randomiser lands the new card at ~7.6s
+const S2_ON_PURPLE_MS = 2000; // the new card sits on the purple loss screen this long before it fades
+const S2_LOSS_MS = S2_LAND_MS + S2_ON_PURPLE_MS; // when the purple loss screen fades away
 const S2_CARD_MS = 5000; // the new card stays this much longer than the loss screen
 const S2_FADE_MS = 700;
 const S2_TOTAL_MS = S2_LOSS_MS + S2_CARD_MS + S2_FADE_MS;
@@ -138,7 +140,7 @@ function S2RotScreen({ ev, born }) {
   }, []);
   const lt = now - born;
   const lossOn = lt < S2_LOSS_MS;
-  const cardOn = lt >= S2_LOSS_MS - 200 && lt < S2_LOSS_MS + S2_CARD_MS;
+  const cardOn = lt >= S2_LAND_MS - 200 && lt < S2_LOSS_MS + S2_CARD_MS;
   const up = (s) => (s || "").toUpperCase();
   const box = { position: "fixed", left: 480, top: 270, width: 1440, height: 810, pointerEvents: "none", overflow: "hidden" };
   return (
