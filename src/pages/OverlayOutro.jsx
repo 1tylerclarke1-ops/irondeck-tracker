@@ -249,7 +249,7 @@ export default function OverlayOutro() {
         {scene === "result" && (
           <div style={{ position: "absolute", left: 0, right: 0, top: 340 }}>
             <div style={{ animation: "ooSlam .7s ease-out both", ...(story.died || story.missed ? purpleText(190) : goldText(190)), letterSpacing: 8, lineHeight: 1 }}>
-              {story.died ? "DEATH RUN" : story.missed ? "MISSED DAY" : "SURVIVED"}
+              {story.died ? (story.season >= 2 ? "ROTTED" : "DEATH RUN") : story.missed ? "MISSED DAY" : "SURVIVED"}
             </div>
             <div style={{ ...steelText(64), marginTop: 26, animation: "ooIn .6s ease-out .5s both" }}>
               {story.wins}–{story.losses} · SEASON {story.season} · DAY {story.day} · CHALLENGE DAY {story.total}
