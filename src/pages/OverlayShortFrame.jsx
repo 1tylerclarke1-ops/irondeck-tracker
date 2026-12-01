@@ -28,6 +28,8 @@ const FRAME_BG = "radial-gradient(circle at 50% 30%, #2a1450, #0d0816 70%)";
 // The HUD's own win medallions (numbered 1-7) and loss icons.
 const DPRE = "https://base44.app/api/apps/6ac605d777721f9149c6b225/files/mp/public/6ac605d777721f9149c6b225/";
 const WON = ["d00d35fc6", "4a1fe34b6", "894562e97", "8e4c0cdf4", "f6c98f779", "c22df9ff5", "6b3cea327", "2aa7c4fa9"].map((h, i) => `${DPRE}${h}_win-won-${i}.png`);
+// Season 2: a lost game (and the loss count) is the lit medallion turned rot-purple, so its number stays bright
+const LOSS_TINT = "hue-rotate(230deg) saturate(1.25) brightness(1.08) drop-shadow(0 0 6px rgba(150,80,255,.85))";
 const FUTURE = ["ae065396e", "72347b8a9", "866337c2f", "0c3e97da6", "32d047d90", "881388982", "be6471094", "d034996f4"].map((h, i) => `${DPRE}${h}_win-future-${i}.png`);
 const LOSS_EMPTY = `${DPRE}43bd79795_loss-empty.png`;
 const LOSS_1 = `${DPRE}04f5808d9_loss-1.png`;
@@ -324,9 +326,8 @@ export default function OverlayShortFrame() {
                 {[1, 2, 3, 4, 5, 6, 7].map((slot) => (
                   games[slot - 1] === "L" ? (
                     // a lost game: its own game number, in the rot colours (the loss count is in the diamonds)
-                    <img key={"g" + slot} src={FUTURE[slot]} alt=""
-                      style={{ width: 62, height: 62, maxWidth: "none", display: "block",
-                        filter: "sepia(1) saturate(5) hue-rotate(215deg) brightness(.95) drop-shadow(0 0 6px rgba(150,80,255,.8))" }} />
+                    <img key={"g" + slot} src={WON[slot]} alt=""
+                      style={{ width: 62, height: 62, maxWidth: "none", display: "block", filter: LOSS_TINT }} />
                   ) : (
                     <img key={"g" + slot} src={(games[slot - 1] === "W" ? WON : FUTURE)[slot]} alt=""
                       style={{ width: 62, height: 62, maxWidth: "none", display: "block" }} />
@@ -334,8 +335,9 @@ export default function OverlayShortFrame() {
                 ))}
                 <div style={{ width: 12 }} />
                 {[1, 2, 3, 4].map((k) => (
-                  <img key={"l" + k} src={l >= k ? (k === 4 ? LOSS_2 : LOSS_1) : LOSS_EMPTY} alt=""
-                    style={{ width: 46, height: 46, maxWidth: "none", display: "block" }} />
+                  // the loss count, numbered 1–4
+                  <img key={"l" + k} src={(l >= k ? WON : FUTURE)[k]} alt=""
+                    style={{ width: 50, height: 50, maxWidth: "none", display: "block", filter: l >= k ? LOSS_TINT : "none" }} />
                 ))}
               </div>
             );
