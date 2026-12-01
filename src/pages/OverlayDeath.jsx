@@ -121,6 +121,76 @@ const preloadImages = (urls) =>
     )
   );
 
+// ---- Season 2: the 4th loss ---------------------------------------------------
+// No Death Run. A loss screen covers the game while the sidebar randomises the
+// replacement; it fades the moment the new card lands, and the new card stays big
+// over the game for 5 more seconds (so the lost game is left behind), then fades.
+const S2_LOSS_MS = 7600; // from the rot: the sidebar's randomiser lands the new card at ~7.6s
+const S2_CARD_MS = 5000; // the new card stays this much longer than the loss screen
+const S2_FADE_MS = 700;
+const S2_TOTAL_MS = S2_LOSS_MS + S2_CARD_MS + S2_FADE_MS;
+
+function S2RotScreen({ ev, born }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 100);
+    return () => clearInterval(id);
+  }, []);
+  const lt = now - born;
+  const lossOn = lt < S2_LOSS_MS;
+  const cardOn = lt >= S2_LOSS_MS - 200 && lt < S2_LOSS_MS + S2_CARD_MS;
+  const up = (s) => (s || "").toUpperCase();
+  const box = { position: "fixed", left: 480, top: 270, width: 1440, height: 810, pointerEvents: "none", overflow: "hidden" };
+  return (
+    <div className="w-screen h-screen" style={{ background: "transparent", fontFamily: "'Barlow Condensed', sans-serif", textAlign: "center" }}>
+      <style>{`
+        @keyframes s2In { from { opacity: 0 } to { opacity: 1 } }
+        @keyframes s2Slam { 0% { opacity: 0; transform: scale(1.6) } 60% { opacity: 1; transform: scale(.96) } 100% { transform: scale(1) } }
+        @keyframes s2Drain { 0%,40% { filter: none } 100% { filter: grayscale(1) brightness(.5) sepia(.4) hue-rotate(220deg) } }
+        @keyframes s2Land { 0% { opacity: 0; transform: scale(.55) } 60% { opacity: 1; transform: scale(1.06) } 100% { opacity: 1; transform: scale(1) } }
+        @keyframes s2Burst { 0% { opacity: 0; transform: scale(.6) } 15% { opacity: 1 } 100% { opacity: 0; transform: scale(1.9) } }
+        @keyframes s2Gold { 0%,100% { box-shadow: 0 0 30px 6px rgba(255,180,70,.6) } 50% { box-shadow: 0 0 60px 16px rgba(255,190,90,.95) } }
+      `}</style>
+
+      {/* The loss screen: covers the lost game while the card rots and the sidebar randomises */}
+      <div style={{ ...box, background: `#08040f url(${DF_ROT}) center / cover`, opacity: lossOn ? 1 : 0,
+        transition: `opacity ${S2_FADE_MS}ms ease`, animation: "s2In .5s ease both" }}>
+        <div style={{ position: "absolute", left: 0, right: 0, top: 70, animation: "s2Slam .7s ease-out both" }}>
+          <div style={{ ...purpleText(110), letterSpacing: 8, lineHeight: 1 }}>THE FOURTH LOSS</div>
+          <div style={{ ...steelText(44), marginTop: 14 }}>THE CONDEMNED CARD ROTS</div>
+        </div>
+        {ev.card_removed_image && (
+          <div style={{ position: "absolute", left: (1440 - 300) / 2, top: 300, width: 300, height: 419, borderRadius: 16, overflow: "hidden",
+            boxShadow: "0 0 40px 10px rgba(150,80,255,.7)", animation: "s2In .6s ease .3s both, s2Drain 3s ease-in 1.2s both" }}>
+            <img src={ev.card_removed_image} alt="" style={{ width: "100%", height: "100%", maxWidth: "none", display: "block" }} />
+          </div>
+        )}
+        <div style={{ position: "absolute", left: 0, right: 0, bottom: 34, ...goldText(46), animation: "s2In .6s ease .6s both" }}>
+          {up(ev.card_removed)}
+        </div>
+      </div>
+
+      {/* The new card, big over the game, 5s longer than the loss screen */}
+      {cardOn && ev.replacement_card_image && (
+        <div style={{ ...box, opacity: lt < S2_LOSS_MS + S2_CARD_MS - S2_FADE_MS ? 1 : 0, transition: `opacity ${S2_FADE_MS}ms ease` }}>
+          <div style={{ position: "absolute", left: (1440 - 380) / 2, top: 90, width: 380, height: 530 }}>
+            <div style={{ position: "absolute", inset: -110, borderRadius: "50%", mixBlendMode: "screen",
+              background: "radial-gradient(closest-side, rgba(255,235,190,.95), rgba(255,170,60,.5) 45%, transparent 75%)", animation: "s2Burst .9s ease-out both" }} />
+            <div style={{ position: "absolute", inset: 0, borderRadius: 18, overflow: "hidden",
+              animation: "s2Land .6s cubic-bezier(.2,.8,.3,1) both, s2Gold 2.4s ease-in-out .6s infinite" }}>
+              <img src={ev.replacement_card_image} alt="" style={{ width: "100%", height: "100%", maxWidth: "none", display: "block" }} />
+            </div>
+          </div>
+          <div style={{ position: "absolute", left: 0, right: 0, top: 650, animation: "s2In .5s ease .3s both" }}>
+            <div style={{ ...goldText(60), textShadow: "0 0 6px #000, 0 4px 14px #000" }}>{up(ev.replacement_card)} JOINS THE DECK</div>
+            <div style={{ ...steelText(34), marginTop: 6, textShadow: "0 0 6px #000, 0 3px 10px #000" }}>PLAY ON</div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const CARDS_PHASES = [
   "hostage", "rarity", "randomise", "drain", "knock", "sideRot", "centered", "holding", "outro",
 ];
@@ -144,6 +214,8 @@ export default function OverlayDeath() {
   const [rollBlur, setRollBlur] = useState(false);
   const [rollLanded, setRollLanded] = useState(false);
   const [nextRound, setNextRound] = useState(false);
+  const [rotShow, setRotShow] = useState(null); // Season 2: { ev, born } while the 4th-loss screen plays
+  const rotPlayed = useRef(null);
 
   const wheelRef = useRef(null);
   const playedFor = useRef(readPlayed());
@@ -183,6 +255,8 @@ export default function OverlayDeath() {
         if (!active) return;
         setEvent(demoDeathEvent(s, demoCards) || (list && list.length ? list[0] : null));
         setNextRound(!isDemoDeath && (runs || []).some((r) => r.round_status === "playing"));
+        // Season 2 has no Death Run: a day that ends with 4 losses never shows the banner
+        if (!isDemoDeath && Number(s.season_number) >= 2) { setDeadRun(null); return; }
         // A run that has just died: show the banner while the rot is worked out
         const died = (runs || [])
           .filter((r) => r.round_status === "died")
@@ -260,6 +334,20 @@ export default function OverlayDeath() {
       preloadImages(collectUrls(event)).then(() => setPreloaded(true));
     }
   }, [event, phase, seq]);
+
+  // Season 2: a fresh 4th-loss rot (step "rot") plays the loss screen, then the new card
+  useEffect(() => {
+    if (!event || event.step !== "rot" || rotPlayed.current === event.id) return;
+    const born = toMs(event.updated_at) || toMs(event.created_date);
+    if (Date.now() - born > S2_TOTAL_MS) return;
+    rotPlayed.current = event.id;
+    setRotShow({ ev: event, born });
+  }, [event]);
+  useEffect(() => {
+    if (!rotShow) return undefined;
+    const t = setTimeout(() => setRotShow(null), Math.max(0, rotShow.born + S2_TOTAL_MS - Date.now()));
+    return () => clearTimeout(t);
+  }, [rotShow]);
 
   // After the result has gone: show the verified notice once the deck is verified
   useEffect(() => {
@@ -425,6 +513,7 @@ export default function OverlayDeath() {
     return map;
   }, [seq]);
 
+  if (rotShow) return <S2RotScreen ev={rotShow.ev} born={rotShow.born} />;
   if (phase === "idle" || phase === "done" || phase === "away") return null;
 
   const removedName = seq?.card_removed || seq?.chosen_card || "";
