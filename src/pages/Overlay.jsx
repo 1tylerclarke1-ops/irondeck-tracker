@@ -230,7 +230,11 @@ export default function Overlay({ embedded = false } = {}) {
   useEffect(() => {
     if (!survived) setCelebrate(false);
   }, [survived]);
-  const died = losses >= 2;
+  // Season 2: 7 games a day, shown in order (W/L); the 4th loss rots the card.
+  const isS2 = Number(s?.season?.season_number) >= 2;
+  const played = String(s?.currentRun?.round_results || "").slice(0, 7);
+  const games = played.length === wins + losses ? played : "W".repeat(wins) + "L".repeat(losses);
+  const died = isS2 ? losses >= 4 : losses >= 2;
   const seasonNumber = s?.season?.season_number ?? null;
   const day = s?.day ?? null;
   const record = s?.record ?? null;
@@ -318,7 +322,26 @@ export default function Overlay({ embedded = false } = {}) {
               alignItems: "center",
             }}
           >
-            {WIN_SLOTS.map((slot, i) => (
+            {isS2
+              ? WIN_SLOTS.map((slot, i) =>
+                  games[i] === "L" ? (
+                    <div key={slot} style={{ width: SLOT_W, height: SLOT_W, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <img src={LOSS_1} alt="" draggable={false}
+                        style={{ width: 84, height: 84, objectFit: "contain", filter: `drop-shadow(0 0 8px ${RED_GLOW})`,
+                          animation: flashPip !== null && i === games.length - 1 ? "ov-pipflash 0.4s ease-out" : "none", pointerEvents: "none" }} />
+                    </div>
+                  ) : (
+                    <Medallion
+                      key={slot}
+                      index={slot}
+                      wins={games[i] === "W" ? slot : 0}
+                      survived={false}
+                      ignite={igniteSlot !== null && i === games.length - 1}
+                      pulse={false}
+                    />
+                  )
+                )
+              : WIN_SLOTS.map((slot, i) => (
               <Medallion
                 key={slot}
                 index={slot}
@@ -359,7 +382,15 @@ export default function Overlay({ embedded = false } = {}) {
           {/* Labels row */}
           <div style={{ display: "flex", gap: SLOT_GAP }}>
             {WIN_SLOTS.map((slot) => {
-              const isReached = slot <= wins;
+              const isReached = isS2 ? slot <= games.length : slot <= wins;
+              if (isS2) {
+                return (
+                  <div key={`${slot}-${isReached ? "played" : "open"}`}
+                    style={{ width: SLOT_W, textAlign: "center", ...(isReached ? goldText(17) : steelText(17, true)) }}>
+                    {`Game ${slot}`}
+                  </div>
+                );
+              }
               // key includes the state so the label is redrawn cleanly when it
               // changes (a background fade here broke the text clipping)
               return (
@@ -388,16 +419,10 @@ export default function Overlay({ embedded = false } = {}) {
             }}
           >
             <div style={{ display: "flex", gap: "0.45rem", alignItems: "center" }}>
-              {[0, 1].map((i) => {
-                const filled = i === 0 ? losses >= 1 : losses >= 2;
-                const src =
-                  i === 0
-                    ? losses >= 1
-                      ? LOSS_1
-                      : LOSS_EMPTY
-                    : losses >= 2
-                    ? LOSS_2
-                    : LOSS_EMPTY;
+              {(isS2 ? [0, 1, 2, 3] : [0, 1]).map((i) => {
+                const last = isS2 ? 3 : 1; // the loss that rots the card
+                const filled = losses > i;
+                const src = !filled ? LOSS_EMPTY : i === last ? LOSS_2 : LOSS_1;
                 const isFlash = flashPip === i;
                 return (
                   <img
@@ -421,7 +446,7 @@ export default function Overlay({ embedded = false } = {}) {
                 );
               })}
             </div>
-            <span style={steelText(18)}>LOSSES</span>
+            <span style={steelText(18)}>{isS2 ? (losses >= 4 ? "ROTTED · PLAY ON" : "4 LOSSES AND IT ROTS") : "LOSSES"}</span>
           </div>
         </div>
 
