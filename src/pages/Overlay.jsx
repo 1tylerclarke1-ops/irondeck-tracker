@@ -114,6 +114,8 @@ export default function Overlay({ embedded = false } = {}) {
         const currentRun =
           runs.find((r) => r.result === "in_progress") || sortedRuns[0] || null;
         const bestRun = runs.reduce((m, r) => Math.max(m, r.total_wins || 0), 0);
+        // Season 2: the games in the order they were played
+        const games = Number(season.season_number) >= 2 ? gameOrder(currentRun, await loadRoundMatches(currentRun)) : "";
 
         const sortedClimbs = [...climbs].sort(
           (a, b) => (b.number || 0) - (a.number || 0)
@@ -131,12 +133,12 @@ export default function Overlay({ embedded = false } = {}) {
           ? Math.min(...completed.map((c) => c.days_taken))
           : null;
 
-        setData({ season, currentRun, bestRun, day, record, rank: ranks[0] || null });
+        setData({ season, currentRun, bestRun, day, record, rank: ranks[0] || null, games });
       } catch (e) {
         // keep last data on error
       }
     };
-    const stopLive = liveReload(["Season", "Run", "Climb", "DayLog", "ArenaRank"], load);
+    const stopLive = liveReload(["Season", "Run", "Climb", "DayLog", "ArenaRank", "ArenaMatch"], load);
     return () => {
       active = false;
       stopLive();
@@ -232,8 +234,7 @@ export default function Overlay({ embedded = false } = {}) {
   }, [survived]);
   // Season 2: 7 games a day, shown in order (W/L); the 4th loss rots the card.
   const isS2 = Number(s?.season?.season_number) >= 2;
-  const played = String(s?.currentRun?.round_results || "").slice(0, 7);
-  const games = played.length === wins + losses ? played : "W".repeat(wins) + "L".repeat(losses);
+  const games = s?.games || "W".repeat(wins) + "L".repeat(losses);
   const died = isS2 ? losses >= 4 : losses >= 2;
   const seasonNumber = s?.season?.season_number ?? null;
   const day = s?.day ?? null;
