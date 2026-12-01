@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { liveReload } from "@/lib/liveReload";
-import { demoDeathEvent, isDemoDeath } from "@/lib/demoDeath";
+import { demoDeathEvent, isDemoDeath, isDemoRot, demoBorn } from "@/lib/demoDeath";
 import DeathWheel from "@/components/overlay/DeathWheel";
 import DeathCardFrame from "@/components/overlay/DeathCardFrame";
 import { goldText, steelText, purpleText } from "@/lib/overlayText";
@@ -253,7 +253,7 @@ export default function OverlayDeath() {
           base44.entities.Run.filter({ season_id: s.id }),
         ]);
         if (!active) return;
-        const demoCards = isDemoDeath ? await base44.entities.Card.filter({ season_id: s.id }) : null;
+        const demoCards = isDemoDeath || isDemoRot ? await base44.entities.Card.filter({ season_id: s.id }) : null;
         if (!active) return;
         setEvent(demoDeathEvent(s, demoCards) || (list && list.length ? list[0] : null));
         setNextRound(!isDemoDeath && (runs || []).some((r) => r.round_status === "playing"));
@@ -273,6 +273,8 @@ export default function OverlayDeath() {
 
     const stopLive = liveReload(["Season", "DecayEvent", "Run"], load);
     reloadNow.current = stopLive.now;
+    // ?demo=rot: load again right at the demo's start time, so it plays on the dot
+    const demoT = isDemoRot ? setTimeout(() => stopLive.now?.(), Math.max(0, demoBorn - Date.now() + 50)) : null;
     return () => {
       active = false;
       stopLive();
