@@ -140,6 +140,8 @@ function S2RotScreen({ ev, born }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30);
+    // load the shuffle's cards now, so none of them blinks in empty
+    [ev.replacement_card_image, ...(ev.roll_cards || []).map((c) => c.image_url)].forEach((u) => { if (u) new Image().src = u; });
     return () => clearInterval(id);
   }, []);
   const lt = now - born;
