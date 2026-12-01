@@ -75,6 +75,7 @@ async function loadDay() {
     roundKey: `${run?.id || ""}|${run?.round_started_at || ""}`, // changes when a new round starts
     pardonedToday, pardonedName: season.last_pardoned,
     runWins: n(run?.total_wins),
+    results: String(run?.round_results || ""), // Season 2: today's games in order (WLW...)
       runStatus: run?.round_status || "", runUpdated: run?.updated_date || "", runId: run?.id || "",
       day: n(todayLog?.day) || n(logs.length) + 1,
       total: (n(todayLog?.day) || n(logs.length) + 1) + n(logs.priorDays), // challenge day
@@ -311,8 +312,31 @@ export default function OverlayShortFrame() {
               ))}
             </div>
           )}
-          {/* Today's round: 7 win pips, 2 loss pips */}
+          {/* Today's round: 7 win pips, 2 loss pips (Season 2: 7 games in order, 4 loss pips) */}
           <div style={{ ...steelText(30), marginTop: 30 }}>TODAY</div>
+          {isS2 ? (() => {
+            const w = d?.wins || 0, l = d?.losses || 0;
+            const games = d?.results && d.results.length === w + l ? d.results : "W".repeat(w) + "L".repeat(l);
+            return (
+              <div style={{ display: "flex", gap: 2, marginTop: 8, alignItems: "center" }}>
+                {[1, 2, 3, 4, 5, 6, 7].map((slot) => (
+                  games[slot - 1] === "L" ? (
+                    <div key={"g" + slot} style={{ width: 62, height: 62, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <img src={LOSS_1} alt="" style={{ width: 48, height: 48, maxWidth: "none", display: "block" }} />
+                    </div>
+                  ) : (
+                    <img key={"g" + slot} src={(games[slot - 1] === "W" ? WON : FUTURE)[slot]} alt=""
+                      style={{ width: 62, height: 62, maxWidth: "none", display: "block" }} />
+                  )
+                ))}
+                <div style={{ width: 12 }} />
+                {[1, 2, 3, 4].map((k) => (
+                  <img key={"l" + k} src={l >= k ? (k === 4 ? LOSS_2 : LOSS_1) : LOSS_EMPTY} alt=""
+                    style={{ width: 46, height: 46, maxWidth: "none", display: "block" }} />
+                ))}
+              </div>
+            );
+          })() : (
           <div style={{ display: "flex", gap: 2, marginTop: 8, alignItems: "center" }}>
             {[1, 2, 3, 4, 5, 6, 7].map((slot) => (
               <img key={"w" + slot} src={(slot <= (d?.wins || 0) ? WON : FUTURE)[slot]} alt=""
@@ -324,6 +348,7 @@ export default function OverlayShortFrame() {
                 style={{ width: 54, height: 54, maxWidth: "none", display: "block" }} />
             ))}
           </div>
+          )}
         {d?.rank && <RankRow rank={d.rank} />}
         </div>
       </div>
