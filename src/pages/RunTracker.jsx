@@ -7,7 +7,7 @@ import RoundPanel from "@/components/run/RoundPanel";
 import BestRun from "@/components/run/BestRun";
 import VerifyDeck from "@/components/run/VerifyDeck";
 import RevivePanel from "@/components/run/RevivePanel";
-import { perfectDay } from "@/lib/revive";
+import { perfectDay, undoRot } from "@/lib/revive";
 import { useDeckRules } from "@/lib/useDeckRules";
 import { num } from "@/components/run/runHelpers";
 import { performDecay } from "@/lib/performDecay";
@@ -343,12 +343,21 @@ export default function RunTracker() {
       if (died || rotNow) {
         setDecayError(null);
         setDecayApplying(true);
+        // Season 2: remember the block as it was, so Undo can take the whole rot back
+        const blockBefore = {
+          condemned_card: season.condemned_card || "",
+          block_days: num(season.block_days),
+          condemned_since: season.condemned_since || null,
+        };
         try {
           const decayResult = await performDecay({
             season, cards, run: inProgress, condemned: season.condemned_card, day,
             step: isS2 ? "rot" : "death",
           });
           decayId = decayResult?.decayId || null;
+          if (rotNow) {
+            setHistory((h) => (h.length ? [...h.slice(0, -1), { ...h[h.length - 1], _rot: { decayId, block: blockBefore } }] : h));
+          }
           await clearCondemned(season);
           loadSeason();
           await Promise.all([
@@ -394,7 +403,13 @@ export default function RunTracker() {
       const wasEnded =
         target.round_status === "survived" || target.round_status === "died";
       const willBePlaying = prev.round_status === "playing";
-      await base44.entities.Run.update(target.id, prev);
+      const { _rot, ...runPrev } = prev;
+      await base44.entities.Run.update(target.id, runPrev);
+      // Undoing Season 2's 4th loss also takes its rot back
+      if (_rot) {
+        await undoRot({ decayId: _rot.decayId, cards, season, block: _rot.block });
+        await Promise.all([loadCards(season.id), loadDecays(season.id), loadDeathEvent(season.id), loadSeason()]);
+      }
       if (wasEnded && willBePlaying) {
         await deleteLatestDayLogForRun(target.id);
         await reloadDayLogs(season.id);
