@@ -261,7 +261,9 @@ export default function RunTracker() {
     });
     await reloadDayLogs(season.id);
     if (!rotted) {
-      await serveBlockDay(season);
+      // read the block fresh from the database: this page's copy can be hours old
+      const current = await base44.entities.Season.get(season.id).catch(() => null);
+      await serveBlockDay(current || season);
       const fresh = await loadSeason();
       // A perfect day undoes the last rot, or banks a revive if nothing has rotted yet
       if (wins === 7 && losses === 0) {
