@@ -136,7 +136,9 @@ export default function Overlay({ embedded = false } = {}) {
           ? Math.min(...completed.map((c) => c.days_taken))
           : null;
 
-        setData({ season, currentRun, bestRun, day, record, rank: ranks[0] || null, games });
+        // every day of the challenge so far, across all seasons of this climb
+        const totalDays = day != null ? day + (Number(logs.priorDays) || 0) : null;
+        setData({ season, currentRun, bestRun, day, totalDays, record, rank: ranks[0] || null, games });
       } catch (e) {
         // keep last data on error
       }
@@ -301,6 +303,9 @@ export default function Overlay({ embedded = false } = {}) {
         >
           <SideStat label="SEASON" value={seasonNumber ?? "—"} labelStyle={steelText(26)} valueStyle={steelText(40)} />
           <SideStat label="DAY" value={day ?? "—"} labelStyle={steelText(26)} valueStyle={goldText(54)} />
+          {s?.totalDays != null && s.totalDays !== day && (
+            <span style={{ ...steelText(20), whiteSpace: "nowrap" }}>{`TOTAL ${s.totalDays}`}</span>
+          )}
           {record != null && (
             <SideStat label="RECORD" value={`${record} DAYS`} labelStyle={steelText(26)} valueStyle={steelText(26)} />
           )}
